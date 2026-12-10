@@ -1,0 +1,26 @@
+# Python & Virtualenv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+*.local
+
+# Local Database / Artifacts / Exports
+instance/
+*.db
+*.sqlite3
+ml/saved_models/*.joblib
+ml/saved_models/*.pkl
+!ml/saved_models/.gitkeep
+exports/
+*.log
+
+# IDE
+.vscode/
+.idea/
