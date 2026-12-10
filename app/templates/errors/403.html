@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Access Denied — StockWise AI{% endblock %}
+{% block page_title %}Access Denied{% endblock %}
+
+{% block content %}
+<div class="sw-card sw-empty-state">
+    <i class="bi bi-shield-exclamation text-danger"></i>
+    <h4 class="fw-bold text-dark">403 — Permission Required</h4>
+    <p class="mb-3">Your current role does not have permission to open this section. Contact the Main Admin if you need access.</p>
+    <a href="{{ url_for('auth.index') }}" class="btn btn-primary">Return to Workspace</a>
+</div>
+{% endblock %}

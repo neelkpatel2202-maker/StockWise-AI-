@@ -1,6 +1,5 @@
 import os
-from flask import Flask, redirect, render_template_string, url_for
-from flask_login import current_user
+from flask import Flask, render_template, render_template_string
 
 from config import Config
 from app.extensions import csrf, db, login_manager
@@ -39,12 +38,26 @@ def create_app(config_class=Config) -> Flask:
     # Register blueprints as they become available
     _register_blueprints(app)
 
+    @app.context_processor
+    def inject_helpers():
+        def has_endpoint(endpoint_name: str) -> bool:
+            return endpoint_name in app.view_functions
+        return {"has_endpoint": has_endpoint}
+
     @app.after_request
     def apply_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         return response
+
+    @app.errorhandler(403)
+    def forbidden(_error):
+        return render_template("errors/403.html"), 403
+
+    @app.errorhandler(404)
+    def not_found(_error):
+        return render_template("errors/404.html"), 404
 
     return app
 

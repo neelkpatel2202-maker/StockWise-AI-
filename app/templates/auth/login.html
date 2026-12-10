@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Sign In — StockWise AI{% endblock %}
+
+{% block guest_content %}
+<div class="sw-auth-wrapper">
+    <div class="sw-auth-hero">
+        <div style="position: relative; z-index: 1;">
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <div class="sw-brand-icon" style="width: 48px; height: 48px; font-size: 1.45rem;"><i class="bi bi-boxes"></i></div>
+                <div>
+                    <div class="fs-4 fw-bold brand-font">StockWise AI</div>
+                    <div class="text-info small">Smart Retail &amp; SMB Inventory</div>
+                </div>
+            </div>
+            <h1 class="display-6 fw-bold mb-3">Predict Demand.<br>Stop Guessing Reorders.</h1>
+            <p class="text-light opacity-75 mb-4">
+                Manage products, suppliers, purchases, and atomic POS billing in one unified workspace—backed by Moving Average, Random Forest, and Gradient Boosting forecasts.
+            </p>
+            <div class="d-grid gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-primary bg-opacity-25 text-info p-2 rounded-3"><i class="bi bi-shield-lock fs-5"></i></span>
+                    <div class="small">Role-based access for Main Admin, Manager &amp; Staff</div>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-primary bg-opacity-25 text-info p-2 rounded-3"><i class="bi bi-file-earmark-excel fs-5"></i></span>
+                    <div class="small">Manager CSV/Excel historical sales import for instant ML forecasting</div>
+                </div>
+            </div>
+        </div>
+        <div class="small text-light opacity-50" style="position: relative; z-index: 1;">
+            StockWise AI &bull; Flask + MySQL + scikit-learn
+        </div>
+    </div>
+
+    <div class="sw-auth-panel">
+        <div class="sw-auth-box">
+            <div class="mb-4">
+                <h3 class="fw-bold mb-1">Welcome back</h3>
+                <p class="text-muted small mb-0">Sign in with your StockWise AI account credentials.</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category if category != 'message' else 'info' }} py-2 small">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="post" action="{{ url_for('auth.login') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Username or Email</label>
+                    <input type="text" name="identifier" class="form-control" placeholder="Enter username or email" required autofocus>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Password</label>
+                    <input type="password" name="password" class="form-control" placeholder="Enter password" required>
+                </div>
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" name="remember" id="rememberCheck">
+                    <label class="form-check-label small text-muted" for="rememberCheck">Keep me signed in on this device</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 py-2">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
