@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Sales & Billing — StockWise AI{% endblock %}
+{% block page_title %}Sales &amp; POS Billing{% endblock %}
+{% block page_subtitle %}Generate bills and automatically deduct stock inside an atomic transaction{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-receipt-cutoff me-1 text-primary"></i> New Customer Bill</h6>
+                <span class="fs-5 fw-bold text-primary" id="billGrandTotal">₹0.00</span>
+            </div>
+            <div class="sw-card-body">
+                {% if products %}
+                <form method="post" id="posForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-7">
+                            <label class="form-label small fw-semibold">Customer Name (Optional)</label>
+                            <input type="text" name="customer_name" class="form-control form-control-sm" placeholder="Walk-in Customer">
+                        </div>
+                        <div class="col-sm-5">
+                            <label class="form-label small fw-semibold">Payment Method</label>
+                            <select name="payment_method" class="form-select form-select-sm">
+                                <option value="Cash">Cash</option>
+                                <option value="UPI">UPI</option>
+                                <option value="Card">Card</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="saleLines" class="d-grid gap-2 mb-3">
+                        <div class="row g-2 align-items-end sale-line">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Product</label>
+                                <select name="product_id[]" class="form-select form-select-sm product-select" onchange="recalcBill()" required>
+                                    <option value="" data-price="0" data-stock="0">-- Select Product --</option>
+                                    {% for p in products %}
+                                    <option value="{{ p.id }}" data-price="{{ p.selling_price }}" data-stock="{{ p.current_stock }}">
+                                        {{ p.name }} (₹{{ "%.2f"|format(p.selling_price) }} | Stock: {{ p.current_stock }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Qty</label>
+                                <input type="number" min="1" name="quantity[]" value="1" class="form-control form-control-sm qty-input" oninput="recalcBill()" required>
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Line Total</label>
+                                <input type="text" class="form-control form-control-sm bg-light line-subtotal" value="₹0.00" readonly>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-3" onclick="addSaleLine()">
+                        <i class="bi bi-plus-circle me-1"></i> Add Item
+                    </button>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Notes (Optional)</label>
+                        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Bill notes">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2">
+                        <i class="bi bi-check2-circle me-1"></i> Complete Sale &amp; Deduct Stock
+                    </button>
+                </form>
+                {% else %}
+                <div class="sw-empty-state py-4">
+                    <i class="bi bi-box-seam"></i>
+                    <p class="mb-2">No active products available for billing yet.</p>
+                    <a href="{{ url_for('inventory.products') }}" class="btn btn-sm btn-primary">Add Products First</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold">Recent Bills &amp; Sales History</h6>
+            </div>
+            {% if recent_sales %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Customer / Source</th>
+                            <th>Date</th>
+                            <th>Total</th>
+                            <th class="text-end">Bill</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in recent_sales %}
+                        <tr>
+                            <td class="fw-semibold">{{ s.invoice_number }}</td>
+                            <td class="small">
+                                <div>{{ s.customer_name or 'Walk-in' }}</div>
+                                <span class="badge text-bg-light border">{{ 'POS' if s.source == 'pos' else 'CSV Import' }}</span>
+                            </td>
+                            <td class="small text-muted">{{ s.sale_date.strftime('%d %b %Y') }}</td>
+                            <td class="fw-semibold">₹{{ "%.2f"|format(s.total_amount) }}</td>
+                            <td class="text-end">
+                                <a href="{{ url_for('sales.invoice', sale_id=s.id) }}" class="btn btn-sm btn-outline-primary">View</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="sw-empty-state">
+                <i class="bi bi-receipt"></i>
+                <p class="mb-0">No sales recorded yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function recalcBill() {
+    let grand = 0;
+    document.querySelectorAll('.sale-line').forEach(row => {
+        const sel = row.querySelector('.product-select');
+        const qty = parseFloat(row.querySelector('.qty-input').value || 0);
+        const opt = sel.options[sel.selectedIndex];
+        const price = parseFloat(opt ? (opt.dataset.price || 0) : 0);
+        const sub = price * qty;
+        row.querySelector('.line-subtotal').value = '₹' + sub.toFixed(2);
+        grand += sub;
+    });
+    document.getElementById('billGrandTotal').textContent = '₹' + grand.toFixed(2);
+}
+
+function addSaleLine() {
+    const container = document.getElementById('saleLines');
+    const first = container.querySelector('.sale-line');
+    if (!first) return;
+    const clone = first.cloneNode(true);
+    clone.querySelectorAll('label').forEach(l => l.remove());
+    clone.querySelector('.product-select').selectedIndex = 0;
+    clone.querySelector('.qty-input').value = 1;
+    clone.querySelector('.line-subtotal').value = '₹0.00';
+    container.appendChild(clone);
+}
+</script>
+{% endblock %}

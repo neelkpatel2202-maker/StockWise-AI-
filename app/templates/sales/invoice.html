@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ sale.invoice_number }} — StockWise AI{% endblock %}
+{% block page_title %}Invoice {{ sale.invoice_number }}{% endblock %}
+{% block page_subtitle %}Completed on {{ sale.sale_date.strftime('%d %b %Y %H:%M') }} &bull; Billed by {{ sale.user.full_name }}{% endblock %}
+
+{% block content %}
+<div class="sw-card mx-auto" style="max-width: 760px;">
+    <div class="sw-card-header">
+        <div>
+            <h5 class="mb-0 fw-bold">StockWise AI Tax/Retail Receipt</h5>
+            <div class="small text-muted">Customer: {{ sale.customer_name or 'Walk-in Customer' }} &bull; Payment: {{ sale.payment_method }}</div>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary d-print-none" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print
+        </button>
+    </div>
+    <div class="sw-card-body">
+        <div class="table-responsive mb-3">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th class="text-end">Line Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in sale.items %}
+                    <tr>
+                        <td class="fw-semibold">{{ item.product.name }} <span class="text-muted small">({{ item.product.sku }})</span></td>
+                        <td>{{ item.quantity }} {{ item.product.unit }}</td>
+                        <td>₹{{ "%.2f"|format(item.unit_price) }}</td>
+                        <td class="text-end fw-semibold">₹{{ "%.2f"|format(item.line_total) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="3" class="text-end">Grand Total</th>
+                        <th class="text-end fs-5 text-primary">₹{{ "%.2f"|format(sale.total_amount) }}</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <a href="{{ url_for('sales.pos') }}" class="btn btn-primary btn-sm d-print-none">New Sale / Back to POS</a>
+    </div>
+</div>
+{% endblock %}
