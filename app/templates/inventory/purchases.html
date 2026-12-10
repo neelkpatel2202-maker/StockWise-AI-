@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Purchases & Receipts — StockWise AI{% endblock %}
+{% block page_title %}Purchase Orders &amp; Stock Receipts{% endblock %}
+{% block page_subtitle %}Stock increases only when physical goods are received against a Purchase Order{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-cart-plus me-1 text-primary"></i> Create Purchase Order</h6>
+            </div>
+            <div class="sw-card-body">
+                {% if suppliers and products %}
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Supplier</label>
+                        <select name="supplier_id" class="form-select form-select-sm" required>
+                            {% for s in suppliers %}
+                            <option value="{{ s.id }}">{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Expected Delivery Date</label>
+                        <input type="date" name="expected_date" class="form-control form-control-sm">
+                    </div>
+
+                    <div id="poItemsContainer" class="d-grid gap-2 mb-2">
+                        <div class="row g-2 po-row">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Product</label>
+                                <select name="product_id[]" class="form-select form-select-sm" required>
+                                    {% for p in products %}
+                                    <option value="{{ p.id }}" {% if prefill_product_id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.sku }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Qty</label>
+                                <input type="number" min="1" name="quantity[]" value="{{ prefill_qty or 10 }}" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Unit ₹</label>
+                                <input type="number" step="0.01" min="0" name="unit_cost[]" value="0.00" class="form-control form-control-sm" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-3" onclick="addPoRow()">
+                        <i class="bi bi-plus"></i> Add Line Item
+                    </button>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Notes (Optional)</label>
+                        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Replenishment order notes">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 py-2">Create Purchase Order</button>
+                </form>
+                {% else %}
+                <p class="small text-muted mb-0">You need at least one active supplier and one active product before placing a purchase order.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold">Purchase Orders ({{ orders|length }})</h6>
+            </div>
+            {% if orders %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>PO Number</th>
+                            <th>Supplier</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for po in orders %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ po.po_number }}</div>
+                                <div class="small text-muted">{{ po.order_date.strftime('%d %b %Y') }}</div>
+                            </td>
+                            <td>{{ po.supplier.name }}</td>
+                            <td class="fw-semibold">₹{{ "%.2f"|format(po.total_amount) }}</td>
+                            <td>
+                                {% if po.status == 'received' %}
+                                    <span class="sw-badge sw-badge-success">Received</span>
+                                {% elif po.status == 'partially_received' %}
+                                    <span class="sw-badge sw-badge-warning">Partial</span>
+                                {% elif po.status == 'cancelled' %}
+                                    <span class="sw-badge sw-badge-danger">Cancelled</span>
+                                {% else %}
+                                    <span class="sw-badge sw-badge-manager">Ordered</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a href="{{ url_for('inventory.purchase_detail', po_id=po.id) }}" class="btn btn-sm btn-outline-primary">
+                                    {{ 'View' if po.status in ['received', 'cancelled'] else 'Receive Stock' }}
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="sw-empty-state">
+                <i class="bi bi-cart-check"></i>
+                <p class="mb-0">No purchase orders created yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function addPoRow() {
+    const container = document.getElementById('poItemsContainer');
+    const first = container.querySelector('.po-row');
+    if (!first) return;
+    const clone = first.cloneNode(true);
+    clone.querySelectorAll('label').forEach(el => el.remove());
+    container.appendChild(clone);
+}
+</script>
+{% endblock %}

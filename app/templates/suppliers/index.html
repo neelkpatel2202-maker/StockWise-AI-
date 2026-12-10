@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Suppliers — StockWise AI{% endblock %}
+{% block page_title %}Suppliers &amp; Lead Times{% endblock %}
+{% block page_subtitle %}Manage vendors, supply costs, and expected delivery lead times{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="sw-card mb-4">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Add Supplier</h6>
+            </div>
+            <div class="sw-card-body">
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="create">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Supplier Name</label>
+                        <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g. FreshBev Distributors" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Contact Person</label>
+                        <input type="text" name="contact_person" class="form-control form-control-sm">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Phone</label>
+                            <input type="text" name="phone" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Email</label>
+                            <input type="email" name="email" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Address</label>
+                        <textarea name="address" rows="2" class="form-control form-control-sm"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 py-2">Save Supplier</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-link-45deg me-1 text-primary"></i> Link Product to Supplier</h6>
+            </div>
+            <div class="sw-card-body">
+                {% if suppliers and products %}
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="link_product">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Product</label>
+                        <select name="product_id" class="form-select form-select-sm" required>
+                            {% for p in products %}
+                            <option value="{{ p.id }}">{{ p.sku }} — {{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Supplier</label>
+                        <select name="supplier_id" class="form-select form-select-sm" required>
+                            {% for s in suppliers if s.is_active %}
+                            <option value="{{ s.id }}">{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Supply Price (₹)</label>
+                            <input type="number" step="0.01" min="0" name="supply_price" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Lead Time (Days)</label>
+                            <input type="number" min="0" name="lead_time_days" value="3" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Supplier SKU (Optional)</label>
+                        <input type="text" name="supplier_sku" class="form-control form-control-sm">
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_preferred" id="prefCheck" checked>
+                        <label class="form-check-label small" for="prefCheck">Preferred supplier for reorder calculations</label>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">Save Mapping</button>
+                </form>
+                {% else %}
+                <p class="small text-muted mb-0">Add at least one active supplier and one product to link lead times and supply prices.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="sw-card mb-4">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold">Registered Suppliers ({{ suppliers|length }})</h6>
+            </div>
+            {% if suppliers %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Supplier</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in suppliers %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ s.name }}</div>
+                                <div class="small text-muted">{{ s.address or 'No address recorded' }}</div>
+                            </td>
+                            <td class="small">
+                                <div>{{ s.contact_person or '—' }}</div>
+                                <div class="text-muted">{{ s.phone or '' }} {{ s.email or '' }}</div>
+                            </td>
+                            <td>
+                                <span class="sw-badge {% if s.is_active %}sw-badge-success{% else %}sw-badge-danger{% endif %}">
+                                    {{ 'Active' if s.is_active else 'Inactive' }}
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <form method="post" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="toggle_active">
+                                    <input type="hidden" name="supplier_id" value="{{ s.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        {{ 'Deactivate' if s.is_active else 'Activate' }}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="sw-empty-state">
+                <i class="bi bi-truck"></i>
+                <p class="mb-0">No suppliers added yet. Add your first vendor on the left.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold">Product–Supplier Lead Times</h6>
+            </div>
+            {% if links %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Supplier</th>
+                            <th>Supply Price</th>
+                            <th>Lead Time</th>
+                            <th>Preferred</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for lk in links %}
+                        <tr>
+                            <td><span class="fw-semibold">{{ lk.product.name }}</span> <span class="text-muted small">({{ lk.product.sku }})</span></td>
+                            <td>{{ lk.supplier.name }}</td>
+                            <td>₹{{ "%.2f"|format(lk.supply_price) }}</td>
+                            <td>{{ lk.lead_time_days }} days</td>
+                            <td>{% if lk.is_preferred %}<span class="sw-badge sw-badge-success">Preferred</span>{% else %}<span class="text-muted small">Secondary</span>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="sw-card-body text-muted small">No product-supplier links created yet.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
