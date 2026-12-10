@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Manager Portion — StockWise AI{% endblock %}
+{% block page_title %}Manager Portion: Historical Data Import &amp; AI Training{% endblock %}
+{% block page_subtitle %}Import your shop's past CSV/Excel sales directly to unlock Moving Average &amp; ML Demand Forecasting{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="sw-card h-100">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-file-earmark-spreadsheet me-1 text-primary"></i> Import Past Shop Sales (CSV / Excel)</h6>
+                <a href="{{ url_for('forecasting.download_sample_template') }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-download me-1"></i> Blank CSV Template
+                </a>
+            </div>
+            <div class="sw-card-body">
+                <p class="small text-muted mb-3">
+                    Upload your shop's real historical sales exported from billing registers or Excel sheets (columns: <code>sale_date</code>, <code>sku</code>/<code>product_name</code>, <code>category</code>, <code>quantity</code>, <code>unit_price</code>, <code>cost_price</code>). Historical imports build ML training history without altering today's physical stock.
+                </p>
+                <form method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="import_csv">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Select CSV or Excel File (.csv, .xlsx, .xls)</label>
+                        <input type="file" name="sales_file" accept=".csv,.xlsx,.xls" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="auto_create_products" id="autoCreateCheck" checked>
+                        <label class="form-check-label small" for="autoCreateCheck">
+                            Automatically create missing Products &amp; Categories from uploaded file
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 py-2">
+                        <i class="bi bi-upload me-1"></i> Import Historical Sales
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sw-card h-100">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-cpu me-1 text-primary"></i> ML Model Training &amp; Comparison</h6>
+                <span class="sw-badge {% if ml_ready_count %}sw-badge-success{% else %}sw-badge-warning{% endif %}">
+                    {{ ml_ready_count }} ML-Ready Product(s)
+                </span>
+            </div>
+            <div class="sw-card-body d-flex flex-column justify-content-between">
+                <div>
+                    <p class="small text-muted mb-3">
+                        Evaluates <strong>Moving Average (Baseline)</strong>, <strong>Random Forest Regressor</strong>, and <strong>Gradient Boosting</strong> using a strict time-based split (no future leakage) and selects the model with the lowest MAE/RMSE.
+                    </p>
+                    <div class="border rounded-3 p-3 bg-light small mb-3">
+                        <div class="fw-semibold mb-1">3-Stage Hybrid Forecasting Policy</div>
+                        <div>&bull; <strong>0–6 sales days:</strong> Cold Start (manual reorder level used)</div>
+                        <div>&bull; <strong>7–29 sales days:</strong> Moving Average baseline</div>
+                        <div>&bull; <strong>30+ sales days:</strong> Full ML comparison &amp; saved model</div>
+                    </div>
+                </div>
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="train_models">
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100 py-2">
+                        <i class="bi bi-play-circle me-1"></i> Train, Evaluate &amp; Refresh Forecasts
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold">Product Data Readiness</h6>
+            </div>
+            {% if readiness %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Sales Days</th>
+                            <th>Total Units</th>
+                            <th>Stage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in readiness %}
+                        <tr>
+                            <td class="fw-semibold">{{ r.product.name }} <span class="text-muted small">({{ r.product.sku }})</span></td>
+                            <td>{{ r.sales_days }}</td>
+                            <td>{{ r.total_units_sold }}</td>
+                            <td>
+                                <span class="sw-badge {% if r.stage == 'ml_ready' %}sw-badge-success{% elif r.stage == 'moving_average' %}sw-badge-manager{% else %}sw-badge-warning{% endif %}">
+                                    {{ r.stage_label }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="sw-card-body small text-muted">No products added yet. Add products manually or import a CSV/Excel file above.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sw-card">
+            <div class="sw-card-header">
+                <h6 class="mb-0 fw-bold">Model Comparison &amp; Monitoring Log</h6>
+            </div>
+            {% if model_versions %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Model / Version</th>
+                            <th>MAE</th>
+                            <th>RMSE</th>
+                            <th>Bias</th>
+                            <th>WAPE</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for mv in model_versions %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ mv.model_name|replace('_', ' ')|title }}</div>
+                                <div class="small text-muted">{{ mv.version_tag }}</div>
+                            </td>
+                            <td>{{ "%.2f"|format(mv.mae or 0) }}</td>
+                            <td>{{ "%.2f"|format(mv.rmse or 0) }}</td>
+                            <td>{{ "%.2f"|format(mv.forecast_bias or 0) }}</td>
+                            <td>{{ "%.1f"|format((mv.wape or 0) * 100) }}%</td>
+                            <td>
+                                {% if mv.is_active %}
+                                    <span class="sw-badge sw-badge-success">Active</span>
+                                {% else %}
+                                    <span class="text-muted small">Evaluated</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="sw-card-body small text-muted">No ML training runs yet. Once 30+ days of shop sales exist, click Train &amp; Evaluate above.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

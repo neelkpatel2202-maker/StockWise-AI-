@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Demand Forecasting — StockWise AI{% endblock %}
+{% block page_title %}Product-Level Demand Forecasting{% endblock %}
+{% block page_subtitle %}Compare recent actual sales with predicted future demand{% endblock %}
+
+{% block content %}
+<div class="sw-card mb-4">
+    <div class="sw-card-body">
+        {% if products %}
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Select Product</label>
+                <select name="product_id" class="form-select form-select-sm">
+                    {% for p in products %}
+                    <option value="{{ p.id }}" {% if selected_id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.sku }}) — Stock: {{ p.current_stock }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Forecast Horizon</label>
+                <select name="horizon_days" class="form-select form-select-sm">
+                    <option value="7" {% if horizon_days == 7 %}selected{% endif %}>Next 7 Days</option>
+                    <option value="14" {% if horizon_days == 14 %}selected{% endif %}>Next 14 Days</option>
+                    <option value="30" {% if horizon_days == 30 %}selected{% endif %}>Next 30 Days</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Generate Forecast</button>
+            </div>
+        </form>
+        {% else %}
+        <p class="mb-0 text-muted small">Add products or import historical sales first in the Manager Portion.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if result %}
+    {% if result.status_message %}
+    <div class="alert alert-warning border-0 shadow-sm">
+        <i class="bi bi-info-circle me-1"></i> {{ result.status_message }}
+    </div>
+    {% else %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="sw-kpi">
+                <div class="small text-muted fw-semibold">Forecast Method</div>
+                <div class="fs-5 fw-bold mt-1 text-primary">{{ result.method_used|replace('_', ' ')|title }}</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="sw-kpi">
+                <div class="small text-muted fw-semibold">Predicted {{ horizon_days }}-Day Demand</div>
+                <div class="fs-4 fw-bold mt-1">{{ result.total_predicted }} {{ result.product.unit }}</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="sw-kpi">
+                <div class="small text-muted fw-semibold">Avg Predicted Daily Demand</div>
+                <div class="fs-4 fw-bold mt-1">{{ result.avg_daily_demand }} / day</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="sw-card">
+                <div class="sw-card-header">
+                    <h6 class="mb-0 fw-bold">Actual vs. Predicted Demand — {{ result.product.name }}</h6>
+                </div>
+                <div class="sw-card-body">
+                    <div id="forecastChart"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="sw-card">
+                <div class="sw-card-header">
+                    <h6 class="mb-0 fw-bold">Daily Breakdown</h6>
+                </div>
+                <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th class="text-end">Predicted Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in result.predictions %}
+                            <tr>
+                                <td class="small">{{ row.date.strftime('%a, %d %b %Y') }}</td>
+                                <td class="text-end fw-semibold">{{ row.predicted_quantity }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if result and result.chart_json %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+const fData = {{ result.chart_json|safe }};
+Plotly.newPlot('forecastChart', fData.data, fData.layout, {responsive: true, displayModeBar: false});
+</script>
+{% endif %}
+{% endblock %}
